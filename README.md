@@ -43,7 +43,7 @@ python3.11 -m venv .venv
 | `02_creditcard.ipynb`（E） | `E_results_table.csv`、`E_roc_pr_curves.png`、`E_iforest_test_scores.csv` | 這台電腦約 2–3 分鐘 |
 | `03_threshold.ipynb`（F） | `F_threshold_table.csv`、`F_threshold_curve.png` | 估計 10 秒內 |
 
-待 00、01、03 與 `make_scenario(i)` 整合後，可以按表重現完整 demo。03 讀取 02 輸出的 `E_iforest_test_scores.csv`，欄位為 `y_true,score`，`y_true=1` 是詐欺，分數越高越異常。
+`make_scenario(i)` 已合併。待 00、01、03 的 Notebook 與圖表收齊後，可以按表重現完整 demo。03 讀取 02 輸出的 `E_iforest_test_scores.csv`，欄位為 `y_true,score`，`y_true=1` 是詐欺，分數越高越異常。
 
 ### 重現 02 的命令列用法
 
@@ -72,4 +72,14 @@ Robust covariance 的 FastMCD 在這份資料上出現候選協方差行列式�
 
 ### LOF 重複點檢查
 
-Notebook 最後一節保留相同的測試集，比較去除訓練集完全重複特徵前後的結果。去除 572 筆後，LOF 的 AP 從 0.003649 升至 0.004141。原始訓練樣本的 lrd 都是有限值。主結果表沿用全組指定的訓練設定。
+信用卡 Notebook 第 6 節保留相同的測試集，比較去除訓練集完全重複特徵前後的結果。去除 572 筆後，LOF 的 AP 從 0.003649 升至 0.004141。原始訓練樣本的 lrd 都是有限值。
+
+### LOF 鄰居數調參
+
+信用卡 Notebook 第 7 節整理了調參結果。原訓練集內的三折分層驗證比較 8 個 `k` 值，依平均 AP 選出 `k=200`，再用原本的完整測試集評估。這組設定的測試 AP 為 0.4949，前 100 筆警報命中 64 筆。主結果表和 `get_methods()` 的共同設定採原定的 `k=20`。
+
+下列命令可單獨重現補充實驗，輸出 [各折驗證與測試結果](figures/E_lof_tuning.csv)。macOS 或 Linux 將 Python 路徑換成 `.venv/bin/python`。
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.lof_tuning
+```

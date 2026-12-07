@@ -62,3 +62,49 @@ def time_fit_score(model, x_train, x_test=None):
     else:
         scores = model.decision_function(x_test)
     return scores, perf_counter() - start
+
+
+def make_scenario(i):
+    """產生二維合成情境，回傳 X（shape (N, 2)）與 y（0 = 正常、1 = 異常）。
+
+    每次呼叫都用 np.random.RandomState(42) 重新產生，同一個 i 的結果固定。
+
+    - i=1 全域異常：正常 300 點來自中心 (0, 0)、標準差 1 的常態分布；
+      15 個異常點在 [-6, 6]² 均勻抽樣，只留離原點超過 3.5 的點。
+      異常點遠離所有正常資料，展示各方法都能抓到的基本情況。
+    - i=2 局部異常：密群 200 點（中心 (0, 0)、標準差 0.3）加疏群 200 點
+      （中心 (6, 6)、標準差 1.5）；10 個異常點放在密群周圍距中心 1.2–1.6 的環上。
+      這些點的絕對距離不比疏群內部的點遠，只有相對於局部密度才異常，
+      展示 LOF 的優勢，以及只看距離的 k-NN distance 為何失手。
+    - i=3 成群異常：正常 300 點來自中心 (0, 0)、標準差 1 的常態分布；
+      15 個異常點擠在 (4, 4) 附近、標準差 0.2。
+      異常點彼此靠近，形成小群，展示 k-NN distance 等只看近鄰的方法
+      會被同伴遮蔽（masking）。
+
+    i 不是 1、2、3 時 raise ValueError。
+    """
+    if i not in (1, 2, 3):
+        raise ValueError(f"i must be 1, 2 or 3, got {i!r}")
+
+    rng = np.random.RandomState(SEED)
+    if i == 1:
+        normal = rng.normal(0.0, 1.0, size=(300, 2))
+        kept = []
+        while len(kept) < 15:
+            candidates = rng.uniform(-6.0, 6.0, size=(15, 2))
+            kept.extend(candidates[np.linalg.norm(candidates, axis=1) > 3.5])
+        anomalies = np.array(kept[:15])
+    elif i == 2:
+        dense = rng.normal(0.0, 0.3, size=(200, 2))
+        sparse = rng.normal(6.0, 1.5, size=(200, 2))
+        normal = np.vstack([dense, sparse])
+        angle = rng.uniform(0.0, 2 * np.pi, size=10)
+        radius = rng.uniform(1.2, 1.6, size=10)
+        anomalies = np.column_stack([radius * np.cos(angle), radius * np.sin(angle)])
+    else:
+        normal = rng.normal(0.0, 1.0, size=(300, 2))
+        anomalies = rng.normal(4.0, 0.2, size=(15, 2))
+
+    X = np.vstack([normal, anomalies])
+    y = np.concatenate([np.zeros(len(normal), dtype=int), np.ones(len(anomalies), dtype=int)])
+    return X, y

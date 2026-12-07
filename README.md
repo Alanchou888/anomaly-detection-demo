@@ -64,4 +64,12 @@ python3.11 -m venv .venv
 - `time_fit_score(model, x_train, x_test=None)` 回傳異常分數與 fit 加評分秒數。訓練樣本使用 `decision_scores_`，測試樣本或合成熱圖網格使用 `decision_function(X_new)`。
 - `evaluate(y, scores)` 回傳 `roc_auc`、`ap`、`precision_at_n`、`precision_at_100`。AP 是依 recall 增量加權的 precision。n 為評估資料內真實異常筆數，供離線比較。Top-k 邊界同分依原列序取滿名額，ROC-AUC 與 AP 保留原始分數的同分關係。
 
-本版比較六種主要方法。Robust covariance 的 FastMCD 在這份資料上出現候選協方差行列式的數值警告，Notebook 彙整警告次數，測試分數為有限值。Autoencoder 是選用方法，加入時需要另裝與平台相容的 [PyTorch](https://pytorch.org/get-started/locally/)，再使用 `pyod.models.auto_encoder.AutoEncoder`。目前的 Python 3.11 環境可以直接跑主要方法。
+Robust covariance 的 FastMCD 在這份資料上出現候選協方差行列式的數值警告，Notebook 彙整警告次數，測試分數為有限值。
+
+### 選用 AutoEncoder
+
+`get_methods()` 的預設六種方法不包含 AutoEncoder，`requirements.txt` 也不會安裝 PyTorch。需要額外比較 AutoEncoder 時，先依平台安裝 [PyTorch](https://pytorch.org/get-started/locally/)，再從 `pyod.models.auto_encoder` 匯入 `AutoEncoder` 並個別執行。信用卡結果表採用預設六種方法。
+
+### LOF 重複點檢查
+
+Notebook 最後一節保留相同的測試集，比較去除訓練集完全重複特徵前後的結果。去除 572 筆後，LOF 的 AP 從 0.003649 升至 0.004141。原始訓練樣本的 lrd 都是有限值。主結果表沿用全組指定的訓練設定。

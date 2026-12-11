@@ -1,10 +1,10 @@
 # Anomaly Detection Demo
 
-以 LOF 和 Isolation Forest 為主，透過合成情境、信用卡詐欺資料與門檻實驗比較異常偵測方法。E 的信用卡實驗、共用函式和結果已放在本 repo，00、01、03 為 B、F 的整合檔案。
+以 LOF 和 Isolation Forest 為主，透過合成情境、信用卡詐欺資料與門檻實驗比較異常偵測方法。四本 Notebook、B／E／F 的圖表與 CSV 均已整合，包含信用卡主實驗、合成情境、門檻分析與 LOF 補充調參。
 
 ## 環境
 
-使用 Python 3.11。信用卡實驗以 CPU 執行，用到的套件版本記在 `requirements.txt`。
+使用 Python 3.11（本次重現環境為 3.11.13）。實驗以 CPU 執行，套件版本固定在 `requirements.txt`。00、01、03 的中文圖表需要中文字型，Windows 可用 Microsoft JhengHei，macOS 可用 PingFang TC／Heiti TC，Linux 請先安裝 Noto Sans CJK TC。
 
 Windows PowerShell
 
@@ -38,19 +38,30 @@ python3.11 -m venv .venv
 
 | Notebook | 輸出 | CPU 時間 |
 |---|---|---|
-| `00_figures.ipynb`（B） | `B_anomaly_types.png`、`B_knn_density_fail.png`、`B_lof_reach_dist.png`、`B_iforest_splits.png`、`B_iforest_pathlen.png` | 估計 1 分鐘內 |
+| `00_figures.ipynb`（B） | `B_anomaly_types.png`、`B_knn_density_fail.png`、`B_lof_reach_dist.png`、`B_iforest_splits.png`、`B_iforest_pathlen.png`、`B_taxonomy_map.png`、`B_lineage.png`、`B_few_different.png`、`B_iforest_tree.png`、`B_iforest_swamping.png`、`B_iforest_masking.png` | 估計 1 分鐘內 |
 | `01_synthetic.ipynb`（F） | `F_scenario_grid.png`、`F_scenario_grid_all.png`、`F_scenario_metrics.csv` | 估計 1–3 分鐘 |
-| `02_creditcard.ipynb`（E） | `E_results_table.csv`、`E_roc_pr_curves.png`、`E_iforest_test_scores.csv` | 這台電腦約 2–3 分鐘 |
+| `02_creditcard.ipynb`（E） | `E_results_table.csv`、`E_roc_pr_curves.png`、`E_iforest_test_scores.csv` | 本次重跑約 3 分 38 秒 |
 | `03_threshold.ipynb`（F） | `F_threshold_table.csv`、`F_threshold_curve.png` | 估計 10 秒內 |
 
-`make_scenario(i)` 已合併。待 00、01、03 的 Notebook 與圖表收齊後，可以按表重現完整 demo。03 讀取 02 輸出的 `E_iforest_test_scores.csv`，欄位為 `y_true,score`，`y_true=1` 是詐欺，分數越高越異常。
+四本 Notebook 均保存執行輸出，可直接檢視或依上表重現完整 demo。00 產生 11 張 B 圖，01 產生兩張合成情境圖與 18 列指標，03 產生五組門檻的結果表與曲線。03 讀取 02 輸出的 `E_iforest_test_scores.csv`，欄位為 `y_true,score`，`y_true=1` 是詐欺，分數越高越異常。
 
-### 重現 02 的命令列用法
+### 完整重現與單獨執行
 
-從根目錄執行下列命令。macOS 或 Linux 將 Python 路徑換成 `.venv/bin/python`。
+從根目錄執行下列命令，依序重跑四本並保存輸出。macOS 或 Linux 將 Python 路徑換成 `.venv/bin/python`。單獨重現 E 可只執行 02，03 需要先有 02 的分數 CSV。
 
 ```powershell
-.\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1500 notebooks/02_creditcard.ipynb
+foreach ($notebook in @("00_figures", "01_synthetic", "02_creditcard", "03_threshold")) {
+    .\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1500 "notebooks/$notebook.ipynb"
+    if ($LASTEXITCODE -ne 0) { throw "Notebook 執行失敗：$notebook" }
+}
+```
+
+macOS／Linux：
+
+```bash
+for notebook in 00_figures 01_synthetic 02_creditcard 03_threshold; do
+  .venv/bin/python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1500 "notebooks/$notebook.ipynb" || exit 1
+done
 ```
 
 先依 Class 分層切分 70% 訓練、30% 測試，固定 `random_state=42`。刪除 Time，Amount 的 scaler 只在訓練集 fit。共用前處理保留 V1–V28，PyOD PCA 則依預設在模型內部做標準化。
@@ -76,10 +87,31 @@ Robust covariance 的 FastMCD 在這份資料上出現候選協方差行列式�
 
 ### LOF 鄰居數調參
 
-信用卡 Notebook 第 7 節整理了調參結果。原訓練集內的三折分層驗證比較 8 個 `k` 值，依平均 AP 選出 `k=200`，再用原本的完整測試集評估。這組設定的測試 AP 為 0.4949，前 100 筆警報命中 64 筆。主結果表和 `get_methods()` 的共同設定採原定的 `k=20`。
+信用卡 Notebook 第 7 節整理了調參結果。原訓練集內的三折分層驗證比較 8 個 `k` 值，依平均 AP 選出 `k=200`，再用原本的完整測試集評估。這組設定的測試 AP 為 0.4949，前 100 筆警報命中 64 筆。主結果表和 `get_methods()` 的共同設定採原定的 `k=20`。候選值為 20、50、75、100、150、200、300、500，補充程式各折只在訓練折 fit Amount scaler，使用固定種子抽 50,000 筆，依驗證 AP 選參後才評估正式測試集。
 
 下列命令可單獨重現補充實驗，輸出 [各折驗證與測試結果](figures/E_lof_tuning.csv)。macOS 或 Linux 將 Python 路徑換成 `.venv/bin/python`。
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.lof_tuning
 ```
+
+
+## 結果檔與判讀
+
+- `figures/E_results_table.csv`：六種方法的訓練筆數、共同測試集筆數／詐欺數、隨機 AP、ROC-AUC、AP、precision@n、precision@100 與 fit 加評分秒數。
+- `figures/E_roc_pr_curves.png`：六種方法的 ROC 與 PR 曲線，主實驗 LOF 使用 k=20。
+- `figures/E_iforest_test_scores.csv`：85,443 列 `y_true,score`，供 03 的門檻實驗使用。
+- `figures/E_lof_tuning.csv`：24 列訓練集內驗證結果與 1 列選定 k=200 的測試結果，由 `scripts/lof_tuning.py` 產生。02 第 7 節是已存結果摘要，重跑 02 不會執行這支補充程式。本次補充調參約 2 分 53 秒，耗時會隨硬體改變。
+- `figures/F_scenario_metrics.csv`：三種合成情境乘六種方法，共 18 列 ROC-AUC 與 AP。合成實驗在生成的情境資料上 fit 與評估，用來展示方法特性。
+- `figures/F_threshold_table.csv`：epsilon、分位數門檻 tau、警報數、TP、precision、recall、F1、F2，共五組 epsilon。03 使用同一份信用卡測試分數做離線敏感度展示，表中的最佳 F2 用於說明取捨。實際部署門檻應另用驗證資料與稽核預算決定。
+
+AP 使用 `average_precision_score`，不使用 PR 曲線的梯形面積。信用卡共同測試集的隨機 AP 基準為 148 / 85,443 = 0.1732%。precision@n 的 n=148 供離線比較，precision@100 對應固定稽核名額。模型 fit 只收到特徵，標籤用於分層、驗證選參及評估。
+
+## 正式程式交付
+
+`第5組_AnomalyDetection_code.zip` 包含 `notebooks/` 四本已存輸出的 Notebook、`src/`、`scripts/`、`figures/`、`README.md`、`requirements.txt`。原始 `creditcard.csv`、虛擬環境、Git 資料、Jupyter 執行檔及快取均不包含在 ZIP。解壓後先依上方步驟下載資料並安裝環境，再依 00 → 01 → 02 → 03 執行。補充 LOF 調參獨立執行，結果與主實驗分開保留。
+
+
+### 2026-12-11 重現紀錄
+
+以 Python 3.11.13、requirements.txt 所列相同套件版本、上列 SHA-256 的資料集，在獨立副本依 00 → 01 → 02 → 03 全部重跑成功，約耗時 16、14、218、4 秒。另重跑 `python -m scripts.lof_tuning` 成功，約 173 秒。E 主表（排除耗時欄）、Isolation Forest 全部測試分數、LOF 補充表、F 合成指標、F 門檻表，均與版本庫 CSV 的數值完全一致。原始四本 Notebook 全部程式格均有 execution count，沒有 error 輸出。保留組員已提交的 Notebook 與圖表，不以本次產生的圖片或耗時覆蓋。
